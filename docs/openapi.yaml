@@ -1,0 +1,73 @@
+openapi: 3.0.3
+info:
+  title: P6 Member Management API
+  version: 0.1.0
+  description: TODO: Document the implemented member-management API.
+servers:
+  - url: http://localhost:4000
+paths:
+  /health:
+    get:
+      summary: Check whether the API is running
+      responses:
+        "200":
+          description: API is running
+  /api/auth/me:
+    get:
+      summary: Return the authenticated user's profile and role
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The authenticated profile
+        "401":
+          description: Missing or invalid access token
+  /api/auth/staff:
+    get:
+      summary: Verify that the authenticated user has a staff or admin role
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Staff access confirmed
+        "403":
+          description: The user does not have a staff role
+  /api/members:
+    post:
+      summary: Submit a gym membership application
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requestedPlan]
+              properties:
+                requestedPlan:
+                  type: string
+                  enum: [monthly, quarterly, annual]
+      responses:
+        "201":
+          description: Application created
+        "400":
+          description: Invalid membership term
+        "401":
+          description: Missing or invalid access token
+        "409":
+          description: A pending application already exists
+    get:
+      summary: List applications visible to the authenticated user
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Applications allowed by database Row Level Security
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
