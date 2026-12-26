@@ -19,23 +19,23 @@ and explain their work. Mark an item complete only after review.
 
 ## Components
 
-- [x] Authentication and roles: Supabase signup/sign-in, member default role, and
-      API-verified staff/admin role guard. Promote staff manually in Supabase SQL.
-- [x] Member registration: submit and view a gym membership application.
-- [ ] Approval workflow: approve, reject, or return an application; track status.
-- [ ] Membership plans and fees: define plans, amounts, due dates, and renewal.
-- [ ] Payment adapter: record sandbox/mock payment outcomes only.
-- [ ] Digital member card: generate a member ID and QR code after approval.
-- [ ] Notifications: approval/payment messages and renewal reminders.
-- [ ] Reports: filter member/fee data and export PDF or Excel.
+- [x] Authentication and roles (Owner: you): Supabase signup/sign-in, member
+      default role, and API-verified staff/admin role guard.
+- [x] Member registration (Owner: you): submit and view a gym membership application.
+- [ ] Approval workflow (Owner: Dagmawit): review applications and record decisions.
+- [ ] Membership plans and fees (Owner: Dagmawit): define plans, fees, and due dates.
+- [ ] Payment adapter (Owner: Edeny): use a sandbox or mock payment provider only.
+- [ ] Digital member card (Owner: Edeny): issue a member ID and QR after approval.
+- [ ] Notifications (Owner: Hanif): approval/payment messages and renewal reminders.
+- [ ] Reports (Owner: Hanif): filtered member/fee reports and PDF or Excel export.
 
 ## Quality and delivery
 
 - [x] Add initial account/application tables, constraints, and Row Level Security.
-- [ ] Test Supabase email confirmation and RLS using separate member and staff test accounts.
-- [ ] Add unit tests for each component.
+- [ ] Test Supabase email confirmation and RLS using separate member and staff test accounts (Owner: you).
+- [ ] Add unit tests for each component (each component owner).
 - [ ] Add at least one integration or contract test between components.
-- [ ] Add Docker Compose packaging and verify a clean start from the README.
-- [ ] Add GitHub Actions to build and test on pushes and pull requests.
+- [x] Add Docker Compose packaging and verify a clean start from the README.
+- [x] Add GitHub Actions to build and test on pushes and pull requests.
 - [ ] Write the 8–12 page report and cite reused components, tools, data, and AI use.
 - [ ] Rehearse a 15-minute presentation with a live demo.

@@ -60,7 +60,17 @@ function createClientForRole(role) {
               error: null,
             };
           },
-          order: async () => ({ data: [], error: null }),
+          order: async () => ({
+            data: [{
+              id: "application-123",
+              member_id: "member-123",
+              requested_plan: "monthly",
+              status: "pending",
+              created_at: "2026-01-01T00:00:00.000Z",
+              profile: { full_name: "Gym Applicant", phone: null },
+            }],
+            error: null,
+          }),
         };
       }
 
@@ -100,6 +110,19 @@ test("staff endpoint rejects a member role and accepts a staff role", async () =
     });
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), { authorized: true });
+  });
+});
+
+test("staff can retrieve membership applications with applicant details", async () => {
+  await withApp(createClientForRole("staff"), async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/members`, {
+      headers: { Authorization: "Bearer valid-token" },
+    });
+    assert.equal(response.status, 200);
+    const applications = await response.json();
+    assert.equal(applications.length, 1);
+    assert.equal(applications[0].profile.full_name, "Gym Applicant");
+    assert.equal(applications[0].status, "pending");
   });
 });
 

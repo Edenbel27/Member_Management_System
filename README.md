@@ -39,7 +39,8 @@ normal app. Do not enter real personal data while developing or demoing.
 
 ## Team workflow
 
-- Assign each component in `docs/TODO.md` to one teammate.
+- See `docs/team-ownership.md` for the component owners and handoff paths.
+- Assign each task in `docs/TODO.md` to one teammate.
 - Use a branch per task and a pull request for review.
 - Each owner should understand, test, and explain their contribution.
 - Document reused libraries, tools, datasets, and AI assistance in the report.

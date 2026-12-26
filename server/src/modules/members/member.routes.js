@@ -47,7 +47,7 @@ export function createMemberRoutes(authMiddleware = createAuthMiddleware()) {
     try {
       const { data, error } = await request.auth.supabase
         .from("membership_applications")
-        .select("id, requested_plan, status, created_at")
+        .select("id, member_id, requested_plan, status, created_at, profile:profiles!membership_applications_member_id_fkey(full_name, phone)")
         .order("created_at", { ascending: false });
 
       if (error) {

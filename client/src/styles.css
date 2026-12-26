@@ -123,6 +123,17 @@ body {
   border-radius: 6px;
 }
 
+.application-list p {
+  margin: 6px 0;
+}
+
+.section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
 @media (max-width: 600px) {
   .page-header {
     align-items: flex-start;
