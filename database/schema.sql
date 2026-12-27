@@ -308,3 +308,140 @@ grant select on public.membership_plans to anon, authenticated;
 grant insert, update on public.membership_plans to authenticated;
 grant select, insert, update on public.memberships to authenticated;
 grant select, insert on public.membership_status_history to authenticated;
+
+-- =============================================================================
+-- Eden y: Sandbox payment adapter records and digital member cards
+-- =============================================================================
+
+-- 1. Sandbox/mock payment records (never store real card numbers or move real money).
+create table if not exists public.payments (
+  id uuid primary key default gen_random_uuid(),
+  membership_id uuid not null references public.memberships (id) on delete cascade,
+  member_id uuid not null references public.profiles (id) on delete cascade,
+  amount numeric(10, 2) not null check (amount >= 0),
+  currency text not null default 'ETB' check (currency ~ '^[A-Z]{3}$'),
+  provider text not null default 'mock'
+    check (provider in ('mock', 'chapa_sandbox', 'telebirr_sandbox', 'stripe_test')),
+  payment_method text not null default 'card'
+    check (payment_method in ('card', 'mobile_money', 'bank_transfer', 'cash')),
+  status text not null
+    check (status in ('pending', 'completed', 'failed', 'refunded')),
+  transaction_ref text not null unique,
+  idempotency_key text unique check (idempotency_key is null or char_length(idempotency_key) between 1 and 120),
+  provider_response jsonb not null default '{}'::jsonb,
+  failure_reason text check (failure_reason is null or char_length(failure_reason) <= 500),
+  paid_at timestamptz,
+  created_by uuid references public.profiles (id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists payments_member_created_idx
+  on public.payments (member_id, created_at desc);
+
+create index if not exists payments_membership_status_idx
+  on public.payments (membership_id, status);
+
+drop trigger if exists trg_payments_updated_at on public.payments;
+create trigger trg_payments_updated_at
+  before update on public.payments
+  for each row execute procedure public.set_updated_at();
+
+-- 2. Issued digital member ID cards with QR verification tokens.
+create table if not exists public.member_cards (
+  id uuid primary key default gen_random_uuid(),
+  membership_id uuid not null unique references public.memberships (id) on delete cascade,
+  member_id uuid not null unique references public.profiles (id) on delete cascade,
+  card_number text not null unique,
+  qr_token text not null unique,
+  status text not null default 'active'
+    check (status in ('active', 'suspended', 'revoked')),
+  issued_at timestamptz not null default now(),
+  expires_on date not null,
+  updated_at timestamptz not null default now()
+);
+
+drop trigger if exists trg_member_cards_updated_at on public.member_cards;
+create trigger trg_member_cards_updated_at
+  before update on public.member_cards
+  for each row execute procedure public.set_updated_at();
+
+-- 3. Row Level Security for payments and digital member cards.
+alter table public.payments enable row level security;
+alter table public.member_cards enable row level security;
+
+drop policy if exists "Members and staff can read payments" on public.payments;
+create policy "Members and staff can read payments"
+  on public.payments for select to authenticated
+  using (
+    member_id = (select auth.uid())
+    or public.current_user_role() in ('staff', 'admin')
+  );
+
+drop policy if exists "Members and staff can record sandbox payments" on public.payments;
+create policy "Members and staff can record sandbox payments"
+  on public.payments for insert to authenticated
+  with check (
+    created_by = (select auth.uid())
+    and (
+      public.current_user_role() in ('staff', 'admin')
+      or (
+        member_id = (select auth.uid())
+        and exists (
+          select 1
+          from public.memberships m
+          where m.id = payments.membership_id
+            and m.member_id = (select auth.uid())
+        )
+      )
+    )
+  );
+
+drop policy if exists "Staff can update payments" on public.payments;
+create policy "Staff can update payments"
+  on public.payments for update to authenticated
+  using (public.current_user_role() in ('staff', 'admin'))
+  with check (public.current_user_role() in ('staff', 'admin'));
+
+drop policy if exists "Members and staff can read member cards" on public.member_cards;
+create policy "Members and staff can read member cards"
+  on public.member_cards for select to authenticated
+  using (
+    member_id = (select auth.uid())
+    or public.current_user_role() in ('staff', 'admin')
+  );
+
+drop policy if exists "Members and staff can issue cards for active memberships" on public.member_cards;
+create policy "Members and staff can issue cards for active memberships"
+  on public.member_cards for insert to authenticated
+  with check (
+    (
+      public.current_user_role() in ('staff', 'admin')
+      and exists (
+        select 1
+        from public.memberships m
+        where m.id = member_cards.membership_id
+          and m.member_id = member_cards.member_id
+          and m.status = 'active'
+      )
+    )
+    or (
+      member_id = (select auth.uid())
+      and exists (
+        select 1
+        from public.memberships m
+        where m.id = member_cards.membership_id
+          and m.member_id = (select auth.uid())
+          and m.status = 'active'
+      )
+    )
+  );
+
+drop policy if exists "Staff can update member cards" on public.member_cards;
+create policy "Staff can update member cards"
+  on public.member_cards for update to authenticated
+  using (public.current_user_role() in ('staff', 'admin'))
+  with check (public.current_user_role() in ('staff', 'admin'));
+
+grant select, insert, update on public.payments to authenticated;
+grant select, insert, update on public.member_cards to authenticated;
