@@ -1,10 +1,12 @@
 import cors from "cors";
 import express from "express";
+import { createApprovalRoutes } from "./modules/approvals/approval.routes.js";
 import { createAuthMiddleware } from "./modules/auth/auth.middleware.js";
 import { createAuthRoutes } from "./modules/auth/auth.routes.js";
 import { createMemberRoutes } from "./modules/members/member.routes.js";
+import { createPlanRoutes } from "./modules/plans/plan.routes.js";
 
-export function createApp({ createClient } = {}) {
+export function createApp({ createClient, eventBus } = {}) {
   const app = express();
   const authMiddleware = createAuthMiddleware(createClient);
 
@@ -17,7 +19,8 @@ export function createApp({ createClient } = {}) {
 
   app.use("/api/auth", createAuthRoutes(authMiddleware));
   app.use("/api/members", createMemberRoutes(authMiddleware));
-
+app.use("/api/plans", createPlanRoutes(authMiddleware, { createClient }));
+  app.use("/api/approvals", createApprovalRoutes(authMiddleware, { eventBus }));
   return app;
 }
 
