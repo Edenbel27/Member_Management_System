@@ -64,13 +64,7 @@ paths:
       responses:
         "200":
           description: Applications allowed by database Row Level Security
-components:
-  securitySchemes:
-    bearerAuth:
-      type: http
-      scheme: bearer
-      bearerFormat: JWT
-/api/plans:
+  /api/plans:
     get:
       summary: List membership plans (active plans by default)
       parameters:
@@ -451,11 +445,146 @@ components:
       responses:
         "200":
           description: Chronological status transition history
+  /api/payments:
+    post:
+      summary: Record a sandbox/mock membership fee payment
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [membershipId]
+              properties:
+                membershipId:
+                  type: string
+                  format: uuid
+                provider:
+                  type: string
+                  enum: [mock, chapa_sandbox, telebirr_sandbox, stripe_test]
+                  default: mock
+                paymentMethod:
+                  type: string
+                  enum: [card, mobile_money, bank_transfer, cash]
+                  default: card
+                idempotencyKey:
+                  type: string
+                simulateOutcome:
+                  type: string
+                  enum: [completed, failed, pending]
+                  default: completed
+      responses:
+        "200":
+          description: Idempotent replay of a previously recorded payment
+        "201":
+          description: Sandbox payment recorded (emits MembershipFeePaid when completed)
+        "400":
+          description: Invalid payment request payload
+        "403":
+          description: Members can only pay for their own membership
+        "404":
+          description: Membership not found
+        "409":
+          description: Membership cannot be paid in its current status
+    get:
+      summary: List payments visible to the authenticated user
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [pending, completed, failed, refunded]
+        - in: query
+          name: membershipId
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Payments allowed by database Row Level Security
+  /api/payments/{paymentId}:
+    get:
+      summary: Get a single payment record by UUID
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: paymentId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Payment record details
+        "404":
+          description: Payment not found
+  /api/payments/{paymentId}/refund:
+    post:
+      summary: Refund a completed sandbox payment (staff or admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: paymentId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+      responses:
+        "200":
+          description: Sandbox payment refunded
+        "403":
+          description: Staff or admin role required
+        "404":
+          description: Payment not found
+        "409":
+          description: Payment is not in completed status
+  /api/members/{memberId}/card:
+    get:
+      summary: Get or auto-issue a digital member ID card with QR code
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: memberId
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: format
+          schema:
+            type: string
+            enum: [json, svg]
+          description: Return raw QR SVG image when format=svg
+      responses:
+        "200":
+          description: Digital member card with PNG Data URL and SVG QR code
+        "400":
+          description: Invalid member ID format
+        "403":
+          description: Members can only access their own card
+        "404":
+          description: No approved membership found for this member
+        "409":
+          description: Cannot issue a card for a non-active membership
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
-
 
