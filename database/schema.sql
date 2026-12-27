@@ -112,3 +112,7 @@ grant select, insert, update on public.membership_applications to authenticated;
 -- Promote a trusted staff account manually in Supabase SQL Editor after signup:
 -- update public.profiles set role = 'staff' where id = '<auth.users UUID>';
 -- Never expose a role-changing endpoint to normal users.
+
+
+grant select, insert, update on public.payments to authenticated;
+grant select, insert, update on public.member_cards to authenticated;
