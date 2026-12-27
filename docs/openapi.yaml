@@ -64,6 +64,523 @@ paths:
       responses:
         "200":
           description: Applications allowed by database Row Level Security
+  /api/plans:
+    get:
+      summary: List membership plans (active plans by default)
+      parameters:
+        - in: query
+          name: includeInactive
+          schema:
+            type: boolean
+          description: Include inactive plans (requires staff or admin token)
+      responses:
+        "200":
+          description: Membership plans ordered by duration
+        "401":
+          description: Authentication required when includeInactive=true
+        "403":
+          description: Staff or admin role required when includeInactive=true
+    post:
+      summary: Create a new membership plan (staff or admin only)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, name, durationDays, feeAmount]
+              properties:
+                code:
+                  type: string
+                  example: student-monthly
+                name:
+                  type: string
+                  example: Student Monthly
+                description:
+                  type: string
+                durationDays:
+                  type: integer
+                  example: 30
+                feeAmount:
+                  type: number
+                  example: 1000
+                currency:
+                  type: string
+                  default: ETB
+                gracePeriodDays:
+                  type: integer
+                  default: 7
+                isActive:
+                  type: boolean
+                  default: true
+      responses:
+        "201":
+          description: Membership plan created
+        "400":
+          description: Invalid plan payload
+        "403":
+          description: Staff or admin role required
+        "409":
+          description: Duplicate plan code
+  /api/plans/{planId}:
+    get:
+      summary: Get a membership plan by UUID or plan code
+      parameters:
+        - in: path
+          name: planId
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Membership plan details
+        "404":
+          description: Plan not found
+    patch:
+      summary: Update a membership plan (staff or admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: planId
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                description:
+                  type: string
+                  nullable: true
+                durationDays:
+                  type: integer
+                feeAmount:
+                  type: number
+                currency:
+                  type: string
+                gracePeriodDays:
+                  type: integer
+                isActive:
+                  type: boolean
+      responses:
+        "200":
+          description: Membership plan updated
+        "400":
+          description: Invalid update payload
+        "403":
+          description: Staff or admin role required
+        "404":
+          description: Plan not found
+    delete:
+      summary: Soft-deactivate a membership plan (staff or admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: planId
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Membership plan deactivated (is_active set to false)
+        "403":
+          description: Staff or admin role required
+        "404":
+          description: Plan not found
+  /api/plans/{planId}/fee-quote:
+    get:
+      summary: Calculate membership fee and renewal due date for a plan
+      parameters:
+        - in: path
+          name: planId
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: startDate
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Calculated fee and schedule dates
+        "400":
+          description: Invalid startDate or inactive plan
+        "404":
+          description: Plan not found
+  /api/approvals/pending:
+    get:
+      summary: List membership applications awaiting staff review
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [pending, approved, rejected, changes_requested]
+      responses:
+        "200":
+          description: Matching membership applications
+        "403":
+          description: Staff or admin role required
+  /api/approvals/{applicationId}/review:
+    patch:
+      summary: Review a membership application (approve, reject, or request changes)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: applicationId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision:
+                  type: string
+                  enum: [approved, rejected, changes_requested]
+                notes:
+                  type: string
+                planId:
+                  type: string
+                  description: Optional plan UUID or code override when approving
+                startDate:
+                  type: string
+                  format: date
+      responses:
+        "200":
+          description: Review recorded (creates active membership and emits MemberApproved when approved)
+        "400":
+          description: Invalid decision, missing required notes, invalid ID, or inactive plan
+        "403":
+          description: Staff or admin role required
+        "404":
+          description: Application or plan not found
+        "409":
+          description: Invalid state transition or concurrent status change
+  /api/approvals/memberships:
+    get:
+      summary: List memberships visible to the authenticated user
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [active, expired, suspended, exited]
+      responses:
+        "200":
+          description: Memberships allowed by database Row Level Security
+  /api/approvals/memberships/{membershipId}/renew:
+    post:
+      summary: Renew an active or expired membership (staff or admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: membershipId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                planId:
+                  type: string
+                planCode:
+                  type: string
+                notes:
+                  type: string
+      responses:
+        "200":
+          description: Membership renewed and MemberRenewed event emitted
+        "400":
+          description: Invalid input or inactive plan
+        "403":
+          description: Staff or admin role required
+        "404":
+          description: Membership or plan not found
+        "409":
+          description: Invalid lifecycle transition
+  /api/approvals/memberships/{membershipId}/suspend:
+    patch:
+      summary: Suspend an active membership (staff or admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: membershipId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+      responses:
+        "200":
+          description: Membership suspended and MemberSuspended event emitted
+        "400":
+          description: Missing reason or invalid membership ID
+        "403":
+          description: Staff or admin role required
+        "404":
+          description: Membership not found
+        "409":
+          description: Invalid lifecycle transition
+  /api/approvals/memberships/{membershipId}/reactivate:
+    patch:
+      summary: Reactivate a suspended non-expired membership (staff or admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: membershipId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                notes:
+                  type: string
+      responses:
+        "200":
+          description: Membership reactivated and MemberReactivated event emitted
+        "403":
+          description: Staff or admin role required
+        "404":
+          description: Membership not found
+        "409":
+          description: Membership expired or invalid lifecycle transition
+  /api/approvals/memberships/{membershipId}/exit:
+    patch:
+      summary: Close/exit a membership (staff or admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: membershipId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+      responses:
+        "200":
+          description: Membership exited and MemberExited event emitted
+        "403":
+          description: Staff or admin role required
+        "404":
+          description: Membership not found
+        "409":
+          description: Invalid lifecycle transition
+  /api/approvals/applications/{applicationId}/history:
+    get:
+      summary: Get status change history for an application
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: applicationId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Chronological status transition history
+  /api/approvals/memberships/{membershipId}/history:
+    get:
+      summary: Get status change history for a membership
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: membershipId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Chronological status transition history
+  /api/payments:
+    post:
+      summary: Record a sandbox/mock membership fee payment
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [membershipId]
+              properties:
+                membershipId:
+                  type: string
+                  format: uuid
+                provider:
+                  type: string
+                  enum: [mock, chapa_sandbox, telebirr_sandbox, stripe_test]
+                  default: mock
+                paymentMethod:
+                  type: string
+                  enum: [card, mobile_money, bank_transfer, cash]
+                  default: card
+                idempotencyKey:
+                  type: string
+                simulateOutcome:
+                  type: string
+                  enum: [completed, failed, pending]
+                  default: completed
+      responses:
+        "200":
+          description: Idempotent replay of a previously recorded payment
+        "201":
+          description: Sandbox payment recorded (emits MembershipFeePaid when completed)
+        "400":
+          description: Invalid payment request payload
+        "403":
+          description: Members can only pay for their own membership
+        "404":
+          description: Membership not found
+        "409":
+          description: Membership cannot be paid in its current status
+    get:
+      summary: List payments visible to the authenticated user
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [pending, completed, failed, refunded]
+        - in: query
+          name: membershipId
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Payments allowed by database Row Level Security
+  /api/payments/{paymentId}:
+    get:
+      summary: Get a single payment record by UUID
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: paymentId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Payment record details
+        "404":
+          description: Payment not found
+  /api/payments/{paymentId}/refund:
+    post:
+      summary: Refund a completed sandbox payment (staff or admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: paymentId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+      responses:
+        "200":
+          description: Sandbox payment refunded
+        "403":
+          description: Staff or admin role required
+        "404":
+          description: Payment not found
+        "409":
+          description: Payment is not in completed status
+  /api/members/{memberId}/card:
+    get:
+      summary: Get or auto-issue a digital member ID card with QR code
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: memberId
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: format
+          schema:
+            type: string
+            enum: [json, svg]
+          description: Return raw QR SVG image when format=svg
+      responses:
+        "200":
+          description: Digital member card with PNG Data URL and SVG QR code
+        "400":
+          description: Invalid member ID format
+        "403":
+          description: Members can only access their own card
+        "404":
+          description: No approved membership found for this member
+        "409":
+          description: Cannot issue a card for a non-active membership
   /api/notifications:
     get:
       summary: List notifications visible to the authenticated user
