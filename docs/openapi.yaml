@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: P6 Member Management API
   version: 0.1.0
-  description: TODO: Document the implemented member-management API.
+  description: "TODO: Document the implemented member-management API."
 servers:
   - url: http://localhost:4000
 paths:
@@ -581,6 +581,194 @@ paths:
           description: No approved membership found for this member
         "409":
           description: Cannot issue a card for a non-active membership
+  /api/notifications:
+    get:
+      summary: List notifications visible to the authenticated user
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [queued, sent, failed, read]
+        - in: query
+          name: unreadOnly
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: Notifications allowed by database Row Level Security
+  /api/notifications/event-log:
+    get:
+      summary: List recent event-driven notifications captured by the in-process subscriber
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 50
+      responses:
+        "200":
+          description: Recent notification delivery log entries
+        "403":
+          description: Staff or admin role required
+  /api/notifications/{notificationId}/read:
+    patch:
+      summary: Mark a notification as read
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: notificationId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Notification marked as read
+        "404":
+          description: Notification not found
+  /api/notifications/send:
+    post:
+      summary: Send and record a custom notification (staff or admin only)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [recipientId, title, message]
+              properties:
+                recipientId:
+                  type: string
+                  format: uuid
+                eventType:
+                  type: string
+                  default: ManualNotice
+                channel:
+                  type: string
+                  enum: [in_app, email, sms]
+                  default: in_app
+                title:
+                  type: string
+                message:
+                  type: string
+      responses:
+        "201":
+          description: Notification delivered (sandbox adapter) and stored
+        "400":
+          description: Invalid notification payload
+        "403":
+          description: Staff or admin role required
+  /api/notifications/renewal-reminders:
+    post:
+      summary: Trigger renewal reminders for active memberships due soon (staff/admin or scheduler)
+      security:
+        - bearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                daysAhead:
+                  type: integer
+                  default: 7
+                channel:
+                  type: string
+                  enum: [in_app, email, sms]
+                  default: in_app
+      responses:
+        "200":
+          description: Reminder summary including notifications sent
+        "400":
+          description: Invalid daysAhead or channel
+        "403":
+          description: Staff or admin role required
+  /api/reports/summary:
+    get:
+      summary: Return filtered membership and fee dashboard KPIs (staff or admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [active, expired, suspended, exited]
+        - in: query
+          name: planCode
+          schema:
+            type: string
+        - in: query
+          name: from
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: to
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: dueWithinDays
+          schema:
+            type: integer
+            default: 7
+      responses:
+        "200":
+          description: Dashboard summary KPIs
+        "403":
+          description: Staff or admin role required
+  /api/reports/memberships:
+    get:
+      summary: Generate a filtered membership and fee report as JSON, PDF, or Excel (.xlsx)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [active, expired, suspended, exited]
+        - in: query
+          name: planCode
+          schema:
+            type: string
+        - in: query
+          name: from
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: to
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: dueWithinDays
+          schema:
+            type: integer
+            default: 7
+        - in: query
+          name: format
+          schema:
+            type: string
+            enum: [json, pdf, xlsx]
+            default: json
+      responses:
+        "200":
+          description: Report returned as JSON, application/pdf, or Excel (.xlsx) attachment
+        "400":
+          description: Invalid filter or format
+        "403":
+          description: Staff or admin role required
 components:
   securitySchemes:
     bearerAuth:
