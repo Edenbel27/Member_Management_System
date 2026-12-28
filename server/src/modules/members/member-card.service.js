@@ -73,8 +73,8 @@ export async function createMemberCard(membership, options = {}) {
 }
 
 /**
- * Mounted at /api/members in server/src/app.js so Eden B's member.routes.js
- * stays untouched. Exposes GET /api/members/:memberId/card.
+ * Mounted at /api/members in server/src/app.js separately from member.routes.js.
+ * Exposes GET /api/members/:memberId/card.
  */
 export function createMemberCardRoutes(authMiddleware = createAuthMiddleware()) {
   const router = Router();

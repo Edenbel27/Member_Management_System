@@ -353,8 +353,8 @@ const SUBSCRIBED_EVENTS = Object.freeze([
 ]);
 
 /**
- * Connects Hanif's notification component to Dagmawit/Eden y's domain event bus
- * without modifying any of their source files.
+ * Connects the notification component to the domain event bus
+ * without modifying publisher modules.
  */
 export function registerNotificationEventHandlers(
   eventBus,

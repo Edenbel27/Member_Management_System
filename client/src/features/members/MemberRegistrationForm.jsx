@@ -1,10 +1,23 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../auth/AuthContext.jsx";
-import { createMembershipApplication, getMembershipApplications } from "../../lib/api.js";
+import {
+  createMembershipApplication,
+  getMembershipApplications,
+  getPlanFeeQuote,
+  getPlans,
+} from "../../lib/api.js";
+
+const FALLBACK_PLANS = [
+  { code: "monthly", name: "Monthly Membership", duration_days: 30, fee_amount: 1500, currency: "ETB" },
+  { code: "quarterly", name: "Quarterly Membership", duration_days: 90, fee_amount: 4000, currency: "ETB" },
+  { code: "annual", name: "Annual Membership", duration_days: 365, fee_amount: 14000, currency: "ETB" },
+];
 
 export default function MemberRegistrationForm() {
   const { session } = useAuth();
+  const [plans, setPlans] = useState(FALLBACK_PLANS);
   const [plan, setPlan] = useState("monthly");
+  const [quote, setQuote] = useState(null);
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -27,6 +40,39 @@ export default function MemberRegistrationForm() {
     void refreshApplications();
   }, [refreshApplications]);
 
+  useEffect(() => {
+    let active = true;
+    getPlans(session.access_token)
+      .then((result) => {
+        if (!active || !Array.isArray(result) || result.length === 0) return;
+        const allowed = result.filter((p) => ["monthly", "quarterly", "annual"].includes(p.code));
+        if (allowed.length > 0) {
+          setPlans(allowed);
+          setPlan((current) => (allowed.some((p) => p.code === current) ? current : allowed[0].code));
+        }
+      })
+      .catch(() => {
+        // Keep fallback options if plans table isn't initialized yet.
+      });
+    return () => {
+      active = false;
+    };
+  }, [session.access_token]);
+
+  useEffect(() => {
+    let active = true;
+    getPlanFeeQuote(plan)
+      .then((result) => {
+        if (active) setQuote(result);
+      })
+      .catch(() => {
+        if (active) setQuote(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [plan]);
+
   async function handleSubmit(event) {
     event.preventDefault();
     setSubmitting(true);
@@ -45,17 +91,25 @@ export default function MemberRegistrationForm() {
 
   return (
     <div>
-      <h2>Apply for gym membership</h2>
+      <h3>Apply for gym membership</h3>
       <p>Select a membership term. Gym staff will review your application.</p>
       <form className="form-grid" onSubmit={handleSubmit}>
         <label>
           Membership term
           <select onChange={(event) => setPlan(event.target.value)} value={plan}>
-            <option value="monthly">Monthly</option>
-            <option value="quarterly">Quarterly</option>
-            <option value="annual">Annual</option>
+            {plans.map((item) => (
+              <option key={item.code} value={item.code}>
+                {item.name} — {item.fee_amount} {item.currency} ({item.duration_days} days)
+              </option>
+            ))}
           </select>
         </label>
+        {quote && (
+          <div className="quote-box">
+            <strong>Fee preview:</strong> {quote.feeAmount} {quote.currency} ·
+            Valid until {quote.endDate} (grace period through {quote.graceUntil})
+          </div>
+        )}
         <button className="button" disabled={submitting} type="submit">
           {submitting ? "Submitting…" : "Submit application"}
         </button>
@@ -71,11 +125,16 @@ export default function MemberRegistrationForm() {
         <ul className="application-list">
           {applications.map((application) => (
             <li key={application.id}>
-              <span>{application.requested_plan} membership</span>
-              <span>Status: {application.status}</span>
-              <time dateTime={application.created_at}>
-                {new Date(application.created_at).toLocaleDateString()}
-              </time>
+              <div>
+                <strong>{application.requested_plan} membership</strong>
+                {application.review_notes && <p className="notice">Review notes: {application.review_notes}</p>}
+              </div>
+              <div className="meta-col">
+                <span className="status">{application.status.replace("_", " ")}</span>
+                <time dateTime={application.created_at}>
+                  {new Date(application.created_at).toLocaleDateString()}
+                </time>
+              </div>
             </li>
           ))}
         </ul>
@@ -83,4 +142,3 @@ export default function MemberRegistrationForm() {
     </div>
   );
 }
-

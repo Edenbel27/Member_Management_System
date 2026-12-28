@@ -6,8 +6,19 @@ services:
       PORT: 4000
       SUPABASE_URL: ${SUPABASE_URL:-}
       SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
+      REMINDER_SCHEDULER_ENABLED: ${REMINDER_SCHEDULER_ENABLED:-false}
+      REMINDER_INTERVAL_MS: ${REMINDER_INTERVAL_MS:-86400000}
+      REMINDER_DAYS_AHEAD: ${REMINDER_DAYS_AHEAD:-7}
+      REMINDER_CHANNEL: ${REMINDER_CHANNEL:-in_app}
+      REMINDER_SERVICE_TOKEN: ${REMINDER_SERVICE_TOKEN:-}
     ports:
       - "4000:4000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
   client:
     build:
@@ -19,5 +30,6 @@ services:
     ports:
       - "5173:5173"
     depends_on:
-      - server
+      server:
+        condition: service_healthy
 

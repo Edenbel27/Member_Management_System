@@ -1,8 +1,8 @@
 openapi: 3.0.3
 info:
   title: P6 Member Management API
-  version: 0.1.0
-  description: "TODO: Document the implemented member-management API."
+  version: 1.0.0
+  description: REST API contract for the SWEG5107 P6 Gym Member Management System covering authentication, applications, plans & fees, approval & lifecycle workflows, sandbox payments, digital QR member cards, notifications, renewal reminders, and PDF/Excel reports.
 servers:
   - url: http://localhost:4000
 paths:

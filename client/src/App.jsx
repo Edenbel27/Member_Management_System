@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { AuthProvider, useAuth } from "./features/auth/AuthContext.jsx";
 import AuthPanel from "./features/auth/AuthPanel.jsx";
-import MemberRegistrationForm from "./features/members/MemberRegistrationForm.jsx";
+import MemberDashboard from "./features/members/MemberDashboard.jsx";
 import StaffDashboard from "./features/staff/StaffDashboard.jsx";
 import { isSupabaseConfigured } from "./lib/supabase.js";
 
@@ -32,7 +32,7 @@ export default function App() {
 }
 
 function GymDashboard() {
-  const { session, profile, loading, profileLoading, profileError, signOut } =
+  const { session, profile, loading, profileLoading, profileError, retryProfile, signOut } =
     useAuth();
   const [signOutError, setSignOutError] = useState("");
 
@@ -68,7 +68,12 @@ function GymDashboard() {
           <AuthPanel />
         </section>
       ) : profileError ? (
-        <section className="panel error" role="alert">{profileError}</section>
+        <section className="panel error" role="alert">
+          <p>{profileError}</p>
+          <button className="button secondary" onClick={retryProfile} type="button">
+            Retry connection
+          </button>
+        </section>
       ) : !profile ? (
         <section className="panel error" role="alert">
           No account profile was found. Ask a project administrator to check the
@@ -83,7 +88,7 @@ function GymDashboard() {
           </section>
           {profile.role === "member" ? (
             <section className="panel">
-              <MemberRegistrationForm />
+              <MemberDashboard />
             </section>
           ) : (
             <section className="panel">

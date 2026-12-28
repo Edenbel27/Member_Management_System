@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { getCurrentProfile } from "../../lib/api.js";
 import { supabase } from "../../lib/supabase.js";
 
@@ -10,33 +10,34 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileError, setProfileError] = useState("");
+  const activeRef = useRef(true);
+
+  const loadProfileForSession = useCallback(async (currentSession) => {
+    setProfile(null);
+    setProfileError("");
+    if (!currentSession) {
+      setProfileLoading(false);
+      return;
+    }
+
+    setProfileLoading(true);
+    try {
+      const result = await getCurrentProfile(currentSession.access_token);
+      if (activeRef.current) setProfile(result);
+    } catch (error) {
+      if (activeRef.current) setProfileError(error.message);
+    } finally {
+      if (activeRef.current) setProfileLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    let active = true;
-
-    async function loadProfileForSession(currentSession) {
-      setProfile(null);
-      setProfileError("");
-      if (!currentSession) {
-        setProfileLoading(false);
-        return;
-      }
-
-      setProfileLoading(true);
-      try {
-        const result = await getCurrentProfile(currentSession.access_token);
-        if (active) setProfile(result);
-      } catch (error) {
-        if (active) setProfileError(error.message);
-      } finally {
-        if (active) setProfileLoading(false);
-      }
-    }
+    activeRef.current = true;
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      if (!active) return;
+      if (!activeRef.current) return;
       setSession(nextSession);
       setLoading(false);
       void loadProfileForSession(nextSession);
@@ -45,7 +46,7 @@ export function AuthProvider({ children }) {
     supabase.auth
       .getSession()
       .then(({ data, error }) => {
-        if (!active) return;
+        if (!activeRef.current) return;
         if (error) {
           setProfileError(`Could not restore your session: ${error.message}`);
           setLoading(false);
@@ -56,16 +57,20 @@ export function AuthProvider({ children }) {
         void loadProfileForSession(data.session);
       })
       .catch((error) => {
-        if (!active) return;
+        if (!activeRef.current) return;
         setProfileError(`Could not restore your session: ${error.message}`);
         setLoading(false);
       });
 
     return () => {
-      active = false;
+      activeRef.current = false;
       subscription.unsubscribe();
     };
-  }, []);
+  }, [loadProfileForSession]);
+
+  const retryProfile = useCallback(() => {
+    void loadProfileForSession(session);
+  }, [loadProfileForSession, session]);
 
   const value = useMemo(
     () => ({
@@ -74,12 +79,13 @@ export function AuthProvider({ children }) {
       loading,
       profileLoading,
       profileError,
+      retryProfile,
       signOut: async () => {
         const { error } = await supabase.auth.signOut();
         if (error) throw error;
       },
     }),
-    [session, profile, loading, profileLoading, profileError],
+    [session, profile, loading, profileLoading, profileError, retryProfile],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

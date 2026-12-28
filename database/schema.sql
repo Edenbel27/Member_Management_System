@@ -114,7 +114,7 @@ grant select, insert, update on public.membership_applications to authenticated;
 -- Never expose a role-changing endpoint to normal users.
 
 -- =============================================================================
--- Dagmawit: Membership plans, fees, approval workflow, and lifecycle history
+-- Membership plans, fees, approval workflow, and lifecycle history
 -- =============================================================================
 
 create or replace function public.set_updated_at()
@@ -239,13 +239,12 @@ alter table public.membership_status_history enable row level security;
 drop policy if exists "Anyone can read active plans" on public.membership_plans;
 create policy "Anyone can read active plans"
   on public.membership_plans for select to anon, authenticated
-  using (
-    is_active = true
-    or (
-      auth.uid() is not null
-      and public.current_user_role() in ('staff', 'admin')
-    )
-  );
+  using (is_active = true);
+
+drop policy if exists "Staff can read all plans" on public.membership_plans;
+create policy "Staff can read all plans"
+  on public.membership_plans for select to authenticated
+  using (public.current_user_role() in ('staff', 'admin'));
 
 drop policy if exists "Staff can create membership plans" on public.membership_plans;
 create policy "Staff can create membership plans"
@@ -310,7 +309,7 @@ grant select, insert, update on public.memberships to authenticated;
 grant select, insert on public.membership_status_history to authenticated;
 
 -- =============================================================================
--- Eden y: Sandbox payment adapter records and digital member cards
+-- Sandbox payment adapter records and digital member cards
 -- =============================================================================
 
 -- 1. Sandbox/mock payment records (never store real card numbers or move real money).
@@ -445,3 +444,58 @@ create policy "Staff can update member cards"
 
 grant select, insert, update on public.payments to authenticated;
 grant select, insert, update on public.member_cards to authenticated;
+
+-- =============================================================================
+-- Notification records (in-app, email/SMS sandbox logs, renewal reminders)
+-- =============================================================================
+
+create table if not exists public.notifications (
+  id uuid primary key default gen_random_uuid(),
+  recipient_id uuid not null references public.profiles (id) on delete cascade,
+  event_type text not null check (char_length(event_type) between 1 and 80),
+  channel text not null default 'in_app'
+    check (channel in ('in_app', 'email', 'sms')),
+  title text not null check (char_length(title) between 1 and 150),
+  message text not null check (char_length(message) between 1 and 2000),
+  status text not null default 'sent'
+    check (status in ('queued', 'sent', 'failed', 'read')),
+  metadata jsonb not null default '{}'::jsonb,
+  read_at timestamptz,
+  sent_at timestamptz not null default now(),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists notifications_recipient_created_idx
+  on public.notifications (recipient_id, created_at desc);
+
+create index if not exists notifications_event_created_idx
+  on public.notifications (event_type, created_at desc);
+
+alter table public.notifications enable row level security;
+
+drop policy if exists "Recipients and staff can read notifications" on public.notifications;
+create policy "Recipients and staff can read notifications"
+  on public.notifications for select to authenticated
+  using (
+    recipient_id = (select auth.uid())
+    or public.current_user_role() in ('staff', 'admin')
+  );
+
+drop policy if exists "Staff can create notifications" on public.notifications;
+create policy "Staff can create notifications"
+  on public.notifications for insert to authenticated
+  with check (public.current_user_role() in ('staff', 'admin'));
+
+drop policy if exists "Recipients can mark own notifications read and staff can update" on public.notifications;
+create policy "Recipients can mark own notifications read and staff can update"
+  on public.notifications for update to authenticated
+  using (
+    recipient_id = (select auth.uid())
+    or public.current_user_role() in ('staff', 'admin')
+  )
+  with check (
+    recipient_id = (select auth.uid())
+    or public.current_user_role() in ('staff', 'admin')
+  );
+
+grant select, insert, update on public.notifications to authenticated;

@@ -54,7 +54,7 @@ export function createPaymentRoutes(
         }
       }
 
-      // Fetch the authoritative membership fee from Dagmawit's memberships table
+      // Fetch the authoritative membership fee from the memberships table
       const { data: membership, error: membershipError } = await supabase
         .from("memberships")
         .select("id, member_id, plan_id, status, fee_amount, currency, end_date")
